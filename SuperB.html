@@ -1,0 +1,1596 @@
+
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SuperB Fast-Food | Commande en ligne</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts: Inter & Cairo (for Arabic RTL) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html[dir="rtl"] body {
+      font-family: 'Cairo', sans-serif;
+    }
+
+    /* Hide scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Swipeable Most Popular Carousel */
+    .popular-carousel {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      gap: 12px;
+      padding-bottom: 4px;
+      cursor: grab;
+    }
+    .popular-carousel.is-dragging {
+      cursor: grabbing;
+      scroll-snap-type: none;
+    }
+    .popular-slide {
+      scroll-snap-align: start;
+      flex: 0 0 72%;
+      max-width: 265px;
+    }
+    @media (min-width: 640px) {
+      .popular-slide {
+        flex: 0 0 245px;
+      }
+    }
+
+    /* Strictly 2 columns on mobile, responsive on desktop */
+    .menu-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (min-width: 768px) {
+      .menu-grid-2 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+    }
+    @media (min-width: 1024px) {
+      .menu-grid-2 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 18px;
+      }
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .modal-enter {
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    /* Layering */
+    #cartModal {
+      z-index: 9999;
+    }
+    #receiptPrintOverlay {
+      z-index: 10050;
+    }
+
+    /* Receipt Paper Styling */
+    .receipt-paper {
+      width: 100%;
+      max-width: 80mm;
+      margin: 0 auto;
+      padding: 14px 12px;
+      font-family: 'Courier New', Courier, monospace;
+      color: #000000;
+      background: #ffffff;
+      font-size: 12px;
+      line-height: 1.45;
+      border-radius: 12px;
+    }
+    html[dir="rtl"] .receipt-paper {
+      font-family: 'Cairo', 'Courier New', monospace;
+    }
+    .receipt-header {
+      text-align: center;
+      border-bottom: 1px dashed #000;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+    .receipt-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0 0 2px 0;
+    }
+    .receipt-meta {
+      font-size: 11px;
+      margin: 2px 0;
+    }
+    .receipt-section {
+      border-bottom: 1px dashed #000;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    .receipt-section-row {
+      margin: 2px 0;
+    }
+    .receipt-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0;
+      font-size: 11px;
+    }
+    .receipt-table th {
+      border-bottom: 1px solid #000;
+      padding: 4px 2px;
+      font-weight: 700;
+      text-align: start;
+    }
+    .receipt-table td {
+      padding: 4px 2px;
+      vertical-align: top;
+      border-bottom: 1px dotted #999;
+    }
+    .receipt-table .num {
+      text-align: end;
+      white-space: nowrap;
+    }
+    .receipt-totals {
+      border-bottom: 1px dashed #000;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .receipt-total-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 3px 0;
+    }
+    .receipt-grand-total {
+      font-size: 14px;
+      font-weight: 800;
+      border-top: 1px solid #000;
+      padding-top: 5px;
+      margin-top: 5px;
+    }
+    .receipt-footer {
+      text-align: center;
+      font-size: 11px;
+      padding-top: 4px;
+    }
+
+    /* Print Styles (80mm Thermal & A4) */
+    @media print {
+      @page {
+        margin: 4mm;
+        size: auto;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      body * {
+        visibility: hidden !important;
+        box-shadow: none !important;
+      }
+      #receiptPrintOverlay,
+      #receiptPrintOverlay * {
+        visibility: visible !important;
+      }
+      #receiptPrintOverlay {
+        position: fixed !important;
+        inset: 0 !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        z-index: 999999 !important;
+      }
+      #receiptPrintOverlay .no-print {
+        display: none !important;
+      }
+      #receiptPrintCard {
+        max-width: none !important;
+        width: 100% !important;
+        max-height: none !important;
+        border-radius: 0 !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      #printableReceipt {
+        width: 100% !important;
+        max-width: 80mm !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <!-- Full Store Name (Never truncated, no lock/admin icon) -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white shadow-md shrink-0">
+          <i class="fa-solid fa-burger text-base"></i>
+        </div>
+        <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap">
+          SuperB <span class="text-orange-600">Fast-Food</span>
+        </h1>
+      </div>
+
+      <!-- Globe Language Dropdown + Cart Button -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="relative" id="langDropdownWrapper">
+          <button
+            type="button"
+            id="langToggleBtn"
+            aria-label="Change language"
+            class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-orange-600 flex items-center justify-center transition-colors border border-slate-200 cursor-pointer"
+          >
+            <i class="fa-solid fa-globe text-sm"></i>
+          </button>
+          <div
+            id="langDropdownMenu"
+            class="hidden absolute top-11 end-0 w-36 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 overflow-hidden"
+          >
+            <button type="button" onclick="selectLanguage('fr')" id="lang-opt-fr" class="w-full px-3.5 py-2 text-start text-xs font-bold flex items-center justify-between hover:bg-orange-50 transition-colors cursor-pointer">
+              <span>Français</span>
+              <span class="text-[10px] font-extrabold text-orange-600">FR</span>
+            </button>
+            <button type="button" onclick="selectLanguage('ar')" id="lang-opt-ar" class="w-full px-3.5 py-2 text-start text-xs font-bold flex items-center justify-between hover:bg-orange-50 transition-colors cursor-pointer">
+              <span>العربية</span>
+              <span class="text-[10px] font-extrabold text-orange-600">AR</span>
+            </button>
+            <button type="button" onclick="selectLanguage('en')" id="lang-opt-en" class="w-full px-3.5 py-2 text-start text-xs font-bold flex items-center justify-between hover:bg-orange-50 transition-colors cursor-pointer">
+              <span>English</span>
+              <span class="text-[10px] font-extrabold text-orange-600">EN</span>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="headerCartBtn"
+          onclick="openCartModal()"
+          class="relative flex items-center gap-1.5 bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 text-white px-3 py-2 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer"
+        >
+          <i class="fa-solid fa-bag-shopping text-sm pointer-events-none"></i>
+          <span data-i18n="cartBtn" class="hidden sm:inline text-xs font-bold pointer-events-none">Panier</span>
+          <span id="cartBadge" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 text-[11px] font-extrabold bg-white text-orange-600 rounded-full shadow-sm pointer-events-none">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-4 space-y-5">
+    <!-- Loading Indicator for Google Sheets CSV -->
+    <div id="sheetLoadingBanner" class="hidden items-center justify-center gap-2 bg-orange-50 border border-orange-200 text-orange-700 text-xs font-bold px-3 py-2 rounded-xl">
+      <i class="fa-solid fa-circle-notch fa-spin"></i>
+      <span data-i18n="loadingMenu">Mise à jour du menu...</span>
+    </div>
+
+    <!-- Most Popular Swipeable Slider -->
+    <section id="popularSection" class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 inline-flex items-center justify-center text-xs">
+            <i class="fa-solid fa-fire"></i>
+          </span>
+          <span data-i18n="popularTitle">Plus populaires</span>
+        </h2>
+        <span data-i18n="swipeHint" class="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
+          <i class="fa-solid fa-arrows-left-right text-[10px]"></i>
+          Glisser
+        </span>
+      </div>
+      <div id="popularCarousel" class="popular-carousel no-scrollbar"></div>
+    </section>
+
+    <!-- Category Filter Tabs -->
+    <section class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="categoryTabs">
+      <button type="button" onclick="filterCategory('all')" data-cat="all" class="cat-tab shrink-0 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center gap-1.5">
+        <i class="fa-solid fa-utensils text-[11px]"></i>
+        <span data-i18n="catAll">Tout</span>
+      </button>
+      <button type="button" onclick="filterCategory('Sandwichs')" data-cat="Sandwichs" class="cat-tab shrink-0 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center gap-1.5">
+        <i class="fa-solid fa-burger text-[11px]"></i>
+        <span data-i18n="catSandwichs">Sandwichs</span>
+      </button>
+      <button type="button" onclick="filterCategory('Plats')" data-cat="Plats" class="cat-tab shrink-0 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center gap-1.5">
+        <i class="fa-solid fa-plate-wheat text-[11px]"></i>
+        <span data-i18n="catPlats">Plats</span>
+      </button>
+      <button type="button" onclick="filterCategory('Boissons')" data-cat="Boissons" class="cat-tab shrink-0 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center gap-1.5">
+        <i class="fa-solid fa-cup-straw text-[11px]"></i>
+        <span data-i18n="catBoissons">Boissons</span>
+      </button>
+    </section>
+
+    <!-- Menu Grid (2 Columns on Mobile) -->
+    <section>
+      <div id="menuGrid" class="menu-grid-2"></div>
+      <div id="emptyMenuState" class="hidden text-center py-12 bg-white rounded-2xl border border-slate-200">
+        <i class="fa-solid fa-bowl-food text-4xl text-slate-300 mb-3"></i>
+        <p data-i18n="emptyMenu" class="text-sm text-slate-500 font-semibold">Aucun plat dans cette catégorie pour le moment.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MOBILE FLOATING CART BAR ==================== -->
+  <div id="mobileFloatingCart" class="fixed bottom-4 left-3 right-3 z-30 sm:hidden hidden">
+    <button
+      type="button"
+      onclick="openCartModal()"
+      class="w-full flex items-center justify-between bg-gradient-to-r from-orange-500 to-red-600 text-white px-4 py-3 rounded-2xl shadow-xl font-bold active:scale-[0.98] transition-transform cursor-pointer"
+    >
+      <div class="flex items-center gap-2.5">
+        <span id="mobileCartCount" class="inline-flex items-center justify-center w-6 h-6 text-xs font-extrabold bg-white text-orange-600 rounded-full">0</span>
+        <span data-i18n="viewCart" class="text-sm">Voir mon panier</span>
+      </div>
+      <span id="mobileCartTotal" class="font-extrabold text-sm">0 DA</span>
+    </button>
+  </div>
+
+  <!-- ==================== FOOTER (No phone number in copyright) ==================== -->
+  <footer class="bg-slate-900 text-slate-300 mt-10 border-t border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-7 space-y-5">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white">
+            <i class="fa-solid fa-burger text-sm"></i>
+          </span>
+          <span class="text-base font-extrabold text-white">SuperB <span class="text-orange-500">Fast-Food</span></span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow">
+            <i class="fa-brands fa-facebook text-sm"></i>
+            <span>Facebook</span>
+          </a>
+          <a id="linkWhatsapp" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow">
+            <i class="fa-brands fa-whatsapp text-sm"></i>
+            <span>WhatsApp</span>
+          </a>
+          <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition-all shadow">
+            <i class="fa-brands fa-tiktok text-sm"></i>
+            <span>TikTok</span>
+          </a>
+          <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 hover:opacity-90 text-white text-xs font-bold transition-all shadow">
+            <i class="fa-brands fa-instagram text-sm"></i>
+            <span>Instagram</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-800 pt-4 text-center text-xs text-slate-400">
+        <span>SuperB Fast-Food © 2026</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== CART & CHECKOUT MODAL ==================== -->
+  <div id="cartModal" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 modal-enter" role="dialog" aria-modal="true" aria-labelledby="cartModalTitle">
+    <div id="cartModalCard" class="bg-white w-full sm:max-w-2xl max-h-[92vh] sm:rounded-3xl rounded-t-3xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
+            <i class="fa-solid fa-bag-shopping"></i>
+          </div>
+          <h3 id="cartModalTitle" data-i18n="cartTitle" class="text-base sm:text-lg font-extrabold text-slate-900">Mon Panier &amp; Commande</h3>
+        </div>
+        <button type="button" id="closeCartBtn" onclick="closeCartModal()" aria-label="Fermer" class="w-9 h-9 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition-colors cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg pointer-events-none"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div class="space-y-2.5">
+          <h4 data-i18n="selectedItems" class="text-xs font-bold text-slate-500 uppercase tracking-wide">Articles sélectionnés</h4>
+          <div id="cartItemsContainer" class="space-y-2"></div>
+          <div id="emptyCartMessage" class="hidden text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+            <i class="fa-solid fa-cart-shopping text-3xl text-slate-300 mb-2"></i>
+            <p data-i18n="emptyCart" class="text-sm text-slate-500 font-medium">Votre panier est vide.</p>
+          </div>
+        </div>
+
+        <form id="checkoutForm" class="space-y-4 border-t border-slate-200 pt-5">
+          <h4 data-i18n="deliveryInfo" class="text-xs font-bold text-slate-500 uppercase tracking-wide">Informations de commande</h4>
+
+          <div>
+            <label data-i18n="labelName" class="block text-xs font-bold text-slate-700 mb-1">Nom et prénom *</label>
+            <input type="text" id="custName" required placeholder="Ex: Ahmed Benali" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm transition-all" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label data-i18n="labelPhone1" class="block text-xs font-bold text-slate-700 mb-1">Numéro de téléphone 1 *</label>
+              <input type="tel" id="custPhone1" required placeholder="05 / 06 / 07..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm transition-all" />
+            </div>
+            <div>
+              <label data-i18n="labelPhone2" class="block text-xs font-bold text-slate-700 mb-1">Numéro de téléphone 2 (Optionnel)</label>
+              <input type="tel" id="custPhone2" placeholder="Optionnel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm transition-all" />
+            </div>
+          </div>
+
+          <div>
+            <label data-i18n="labelCommune" class="block text-xs font-bold text-slate-700 mb-1">Mode / Commune de livraison *</label>
+            <select id="custCommune" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-medium transition-all">
+              <option value="" data-fee="0" data-i18n="selectCommunePlaceholder">-- Choisir la commune --</option>
+              <option value="Retrait sur place" data-fee="0" data-pickup="true" data-i18n="pickupOption">Retrait sur place / استلام من المحل — 0 DA</option>
+              <option value="Boghni" data-fee="100">Boghni — 100 DA</option>
+              <option value="Mechtras" data-fee="300">Mechtras — 300 DA</option>
+              <option value="Aizaouia" data-fee="300">Aizaouia — 300 DA</option>
+              <option value="Bni mendas" data-fee="300">Bni mendas — 300 DA</option>
+              <option value="Bounouh" data-fee="350">Bounouh — 350 DA</option>
+              <option value="Assi Youcef" data-fee="350">Assi Youcef — 350 DA</option>
+            </select>
+          </div>
+
+          <div>
+            <label id="addressLabel" data-i18n="labelAddress" class="block text-xs font-bold text-slate-700 mb-1">Adresse exacte *</label>
+            <input type="text" id="custAddress" required placeholder="Quartier, rue, repère..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm transition-all" />
+          </div>
+
+          <div class="space-y-2">
+            <label data-i18n="labelRemark" class="block text-xs font-bold text-slate-700">Remarque (Cliquez pour ajouter rapidement)</label>
+            <div id="remarkChips" class="flex flex-wrap gap-1.5"></div>
+            <textarea id="custRemark" rows="2" placeholder="..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm transition-all"></textarea>
+          </div>
+
+          <!-- Totals Summary -->
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2 text-sm">
+            <div class="flex justify-between text-slate-600">
+              <span data-i18n="subtotal">Sous-total</span>
+              <span id="summarySubtotal" class="font-bold">0 DA</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span data-i18n="deliveryFee">Livraison</span>
+              <span id="summaryDelivery" class="font-bold">0 DA</span>
+            </div>
+            <div class="flex justify-between text-base font-extrabold text-slate-900 border-t border-slate-200 pt-2">
+              <span data-i18n="total">Total</span>
+              <span id="summaryTotal" class="text-orange-600">0 DA</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="submit"
+              class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow-lg transition-all active:scale-[0.99] cursor-pointer"
+            >
+              <i class="fa-brands fa-whatsapp text-lg"></i>
+              <span data-i18n="orderWhatsApp">Commander via WhatsApp</span>
+            </button>
+            <button
+              type="button"
+              id="printOrderBtn"
+              onclick="printOrder()"
+              class="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-black text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow-lg transition-all active:scale-[0.99] cursor-pointer"
+            >
+              <i class="fa-solid fa-print text-base"></i>
+              <span data-i18n="printOrder">Imprimer la commande</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PRINTABLE RECEIPT MODAL ==================== -->
+  <div id="receiptPrintOverlay" class="fixed inset-0 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 modal-enter" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
+    <div id="receiptPrintCard" class="bg-white w-full max-w-md max-h-[92vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="no-print px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-slate-800 text-white flex items-center justify-center text-xs">
+            <i class="fa-solid fa-receipt"></i>
+          </span>
+          <h3 id="receiptModalTitle" data-i18n="receiptPreviewTitle" class="text-sm font-extrabold text-slate-900">Aperçu du reçu</h3>
+        </div>
+        <button type="button" onclick="closeReceiptOverlay()" aria-label="Fermer" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 bg-slate-100">
+        <div id="printableReceipt" class="receipt-paper shadow-sm"></div>
+      </div>
+
+      <div class="no-print p-3.5 border-t border-slate-200 bg-white grid grid-cols-1 sm:grid-cols-3 gap-2 shrink-0">
+        <button type="button" onclick="triggerDirectPrint()" class="flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-black text-white font-extrabold text-xs py-3 px-3 rounded-xl shadow cursor-pointer">
+          <i class="fa-solid fa-print"></i>
+          <span data-i18n="printNow">Imprimer maintenant</span>
+        </button>
+        <button type="button" onclick="downloadReceiptFile()" class="flex items-center justify-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs py-3 px-3 rounded-xl shadow cursor-pointer">
+          <i class="fa-solid fa-download"></i>
+          <span data-i18n="downloadReceipt">Télécharger</span>
+        </button>
+        <button type="button" onclick="copyReceiptText()" class="flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-extrabold text-xs py-3 px-3 rounded-xl cursor-pointer">
+          <i class="fa-solid fa-copy"></i>
+          <span data-i18n="copyReceipt">Copier</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-[10100] hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 pointer-events-none">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastText">Ajouté au panier !</span>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // Collez ici l'URL CSV publiée de votre Google Sheet (Fichier > Partager > Publier sur le web > CSV)
+    const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQFXXyqwqyjM7m_d_QoXQt55Jukk4agVKXnWQmMZ0qkhEmgTZznE0LBjfdEoIHEWKqZvMivEO_6kC8M/pub?gid=0&single=true&output=csv";
+
+    const WHATSAPP_PHONE = "213793059561";
+    const STORAGE_KEY_LANG = "superb_ff_lang_v4";
+
+    const FALLBACK_DISHES = [
+      {
+        id: "d1",
+        name: "Tacos Poulet",
+        price: 580,
+        category: "Sandwichs",
+        popular: true,
+        available: true,
+        image: "https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=600&q=80"
+      },
+      {
+        id: "d2",
+        name: "Sandwich Escalope",
+        price: 450,
+        category: "Sandwichs",
+        popular: true,
+        available: true,
+        image: "https://images.unsplash.com/photo-1529006557810-274b9b2fc783?auto=format&fit=crop&w=600&q=80"
+      },
+      {
+        id: "d3",
+        name: "Burger Cheese",
+        price: 400,
+        category: "Sandwichs",
+        popular: true,
+        available: true,
+        image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80"
+      },
+      {
+        id: "d4",
+        name: "Plat Chawarma",
+        price: 700,
+        category: "Plats",
+        popular: true,
+        available: true,
+        image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=80"
+      },
+      {
+        id: "d5",
+        name: "Plat Poulet Grillé",
+        price: 800,
+        category: "Plats",
+        popular: false,
+        available: true,
+        image: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?auto=format&fit=crop&w=600&q=80"
+      },
+      {
+        id: "d6",
+        name: "Coca-Cola 33cl",
+        price: 100,
+        category: "Boissons",
+        popular: false,
+        available: true,
+        image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=600&q=80"
+      },
+      {
+        id: "d7",
+        name: "Eau Minérale 1.5L",
+        price: 50,
+        category: "Boissons",
+        popular: false,
+        available: true,
+        image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=600&q=80"
+      }
+    ];
+
+    const TRANSLATIONS = {
+      fr: {
+        cartBtn: "Panier",
+        loadingMenu: "Mise à jour du menu...",
+        popularTitle: "Plus populaires",
+        popularBadge: "Top",
+        swipeHint: "Glisser",
+        catAll: "Tout",
+        catSandwichs: "Sandwichs",
+        catPlats: "Plats",
+        catBoissons: "Boissons",
+        addShort: "Ajouter",
+        emptyMenu: "Aucun plat dans cette catégorie pour le moment.",
+        viewCart: "Voir mon panier",
+        cartTitle: "Mon Panier & Commande",
+        selectedItems: "Articles sélectionnés",
+        emptyCart: "Votre panier est vide.",
+        deliveryInfo: "Informations de commande",
+        labelName: "Nom et prénom *",
+        labelPhone1: "Numéro de téléphone 1 *",
+        labelPhone2: "Numéro de téléphone 2 (Optionnel)",
+        labelCommune: "Mode / Commune de livraison *",
+        selectCommunePlaceholder: "-- Choisir la commune --",
+        pickupOption: "Retrait sur place / استلام من المحل — 0 DA",
+        labelAddress: "Adresse exacte *",
+        labelAddressOptional: "Adresse exacte (Non requise pour retrait)",
+        pickupAddressValue: "Retrait sur place",
+        labelRemark: "Remarque (Cliquez pour ajouter rapidement)",
+        subtotal: "Sous-total",
+        deliveryFee: "Livraison",
+        total: "Total",
+        orderWhatsApp: "Commander via WhatsApp",
+        printOrder: "Imprimer la commande",
+        receiptPreviewTitle: "Aperçu du reçu",
+        printNow: "Imprimer maintenant",
+        downloadReceipt: "Télécharger",
+        copyReceipt: "Copier",
+        receiptCopied: "Reçu copié !",
+        receiptDownloaded: "Reçu téléchargé !",
+        popupBlockedHint: "Aperçu ouvert : cliquez sur Imprimer maintenant.",
+        receiptOrderId: "Commande N°",
+        receiptDate: "Date",
+        receiptClient: "Client",
+        receiptPhone: "Tél",
+        receiptPhone2: "Tél 2",
+        receiptCommune: "Mode / Commune",
+        receiptAddress: "Adresse",
+        receiptRemark: "Remarque",
+        receiptColQty: "Qté",
+        receiptColItem: "Article",
+        receiptColUnit: "P.U",
+        receiptColTotal: "Total",
+        receiptSubtotal: "Sous-total",
+        receiptDelivery: "Livraison",
+        receiptGrandTotal: "TOTAL",
+        receiptThanks: "Merci pour votre commande !",
+        receiptWelcome: "Au plaisir de vous revoir chez SuperB Fast-Food.",
+        addedToast: "Ajouté au panier !",
+        cartEmptyAlert: "Veuillez ajouter au moins un plat au panier.",
+        chips: [
+          "Mayonnaise / ميوناز",
+          "Harissa / هريسة",
+          "Oignon / بصل",
+          "Sauce / صوص",
+          "Supp. Fromage / إضافة فرماج",
+          "Sans piment / بدون فلفل",
+          "Frites à part / بطاطا منفصلة"
+        ]
+      },
+      ar: {
+        cartBtn: "السلة",
+        loadingMenu: "جاري تحديث القائمة...",
+        popularTitle: "الأكثر طلباً",
+        popularBadge: "مميز",
+        swipeHint: "اسحب",
+        catAll: "الكل",
+        catSandwichs: "سندويتشات",
+        catPlats: "أطباق",
+        catBoissons: "مشروبات",
+        addShort: "إضافة",
+        emptyMenu: "لا توجد أطباق في هذا القسم حالياً.",
+        viewCart: "عرض السلة",
+        cartTitle: "سلتي وتأكيد الطلب",
+        selectedItems: "الطلبات المختارة",
+        emptyCart: "سلتك فارغة حالياً.",
+        deliveryInfo: "معلومات الطلب",
+        labelName: "الاسم واللقب *",
+        labelPhone1: "رقم الهاتف 1 *",
+        labelPhone2: "رقم الهاتف 2 (اختياري)",
+        labelCommune: "طريقة الاستلام / البلدية *",
+        selectCommunePlaceholder: "-- اختر البلدية --",
+        pickupOption: "استلام من المحل — 0 DA",
+        labelAddress: "العنوان الدقيق *",
+        labelAddressOptional: "العنوان الدقيق (غير مطلوب عند الاستلام من المحل)",
+        pickupAddressValue: "استلام من المحل",
+        labelRemark: "ملاحظات (اضغط للإضافة السريعة)",
+        subtotal: "المجموع الفرعي",
+        deliveryFee: "سعر التوصيل",
+        total: "الإجمالي",
+        orderWhatsApp: "تأكيد الطلب عبر واتساب",
+        printOrder: "طباعة الطلبية",
+        receiptPreviewTitle: "معاينة وصل الطلبية",
+        printNow: "طباعة الآن",
+        downloadReceipt: "تحميل الوصل",
+        copyReceipt: "نسخ",
+        receiptCopied: "تم نسخ الوصل!",
+        receiptDownloaded: "تم تحميل الوصل!",
+        popupBlockedHint: "تم فتح المعاينة: اضغط طباعة الآن.",
+        receiptOrderId: "رقم الطلب",
+        receiptDate: "التاريخ",
+        receiptClient: "الزبون",
+        receiptPhone: "الهاتف",
+        receiptPhone2: "الهاتف 2",
+        receiptCommune: "البلدية / الاستلام",
+        receiptAddress: "العنوان",
+        receiptRemark: "ملاحظات",
+        receiptColQty: "الكمية",
+        receiptColItem: "الطبق",
+        receiptColUnit: "السعر",
+        receiptColTotal: "المجموع",
+        receiptSubtotal: "المجموع الفرعي",
+        receiptDelivery: "التوصيل",
+        receiptGrandTotal: "الإجمالي",
+        receiptThanks: "شكراً لطلبكم من لدينا!",
+        receiptWelcome: "نسعد بخدمتكم دائماً في SuperB Fast-Food.",
+        addedToast: "تمت الإضافة إلى السلة!",
+        cartEmptyAlert: "يرجى إضافة طبق واحد على الأقل إلى السلة.",
+        chips: ["ميوناز", "هريسة", "بصل", "صوص", "إضافة فرماج", "بدون فلفل", "بطاطا منفصلة"]
+      },
+      en: {
+        cartBtn: "Cart",
+        loadingMenu: "Updating menu...",
+        popularTitle: "Most Popular",
+        popularBadge: "Hot",
+        swipeHint: "Swipe",
+        catAll: "All",
+        catSandwichs: "Sandwiches",
+        catPlats: "Meals",
+        catBoissons: "Drinks",
+        addShort: "Add",
+        emptyMenu: "No dishes in this category yet.",
+        viewCart: "View my cart",
+        cartTitle: "My Cart & Checkout",
+        selectedItems: "Selected Items",
+        emptyCart: "Your cart is empty.",
+        deliveryInfo: "Order Details",
+        labelName: "Full name *",
+        labelPhone1: "Phone number 1 *",
+        labelPhone2: "Phone number 2 (Optional)",
+        labelCommune: "Pickup / Delivery commune *",
+        selectCommunePlaceholder: "-- Choose commune --",
+        pickupOption: "Store Pickup — 0 DA",
+        labelAddress: "Exact address *",
+        labelAddressOptional: "Exact address (Not required for pickup)",
+        pickupAddressValue: "Store Pickup",
+        labelRemark: "Remarks (Click to quick-add)",
+        subtotal: "Subtotal",
+        deliveryFee: "Delivery fee",
+        total: "Total",
+        orderWhatsApp: "Order via WhatsApp",
+        printOrder: "Print Order",
+        receiptPreviewTitle: "Receipt Preview",
+        printNow: "Print Now",
+        downloadReceipt: "Download",
+        copyReceipt: "Copy",
+        receiptCopied: "Receipt copied!",
+        receiptDownloaded: "Receipt downloaded!",
+        popupBlockedHint: "Preview opened: tap Print Now.",
+        receiptOrderId: "Order #",
+        receiptDate: "Date",
+        receiptClient: "Customer",
+        receiptPhone: "Phone",
+        receiptPhone2: "Phone 2",
+        receiptCommune: "Mode / Commune",
+        receiptAddress: "Address",
+        receiptRemark: "Remarks",
+        receiptColQty: "Qty",
+        receiptColItem: "Item",
+        receiptColUnit: "Price",
+        receiptColTotal: "Total",
+        receiptSubtotal: "Subtotal",
+        receiptDelivery: "Delivery",
+        receiptGrandTotal: "TOTAL",
+        receiptThanks: "Thank you for your order!",
+        receiptWelcome: "We hope to see you again at SuperB Fast-Food.",
+        addedToast: "Added to cart!",
+        cartEmptyAlert: "Please add at least one item to your cart.",
+        chips: ["Mayonnaise", "Harissa", "Onion", "Sauce", "Extra Cheese", "No Spicy", "Fries on side"]
+      }
+    };
+
+    // App State
+    let currentLang = "fr";
+    try {
+      currentLang = localStorage.getItem(STORAGE_KEY_LANG) || "fr";
+    } catch (e) {
+      currentLang = "fr";
+    }
+    if (!TRANSLATIONS[currentLang]) currentLang = "fr";
+
+    let currentCategory = "all";
+    let dishes = FALLBACK_DISHES.slice();
+    let cart = [];
+    let lastReceiptData = null;
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function buildWhatsAppBaseUrl() {
+      return "https://wa.me/" + WHATSAPP_PHONE;
+    }
+
+    // ---------- CSV Parser & Google Sheets Loader ----------
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (ch === '"') {
+          if (inQuotes && next === '"') {
+            cell += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          row.push(cell.trim());
+          cell = "";
+        } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(cell.trim());
+          if (row.some(function(c) { return c.length > 0; })) rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell.trim());
+        if (row.some(function(c) { return c.length > 0; })) rows.push(row);
+      }
+      return rows;
+    }
+
+    async function loadDishesFromGoogleSheet() {
+      const url = (GOOGLE_SHEET_CSV_URL || "").trim();
+      if (!url) {
+        dishes = FALLBACK_DISHES.filter(function(d) { return d.available; });
+        renderPopularCarousel();
+        renderMenu();
+        return;
+      }
+
+      const banner = document.getElementById("sheetLoadingBanner");
+      if (banner) {
+        banner.classList.remove("hidden");
+        banner.classList.add("flex");
+      }
+
+      try {
+        const sep = url.indexOf("?") >= 0 ? "&" : "?";
+        const res = await fetch(url + sep + "t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("CSV fetch failed");
+
+        const csvText = await res.text();
+        const rows = parseCSV(csvText);
+        if (rows.length < 2) throw new Error("Empty CSV");
+
+        const headers = rows[0].map(function(h) { return h.toLowerCase().trim(); });
+        const idxName = headers.indexOf("name");
+        const idxPrice = headers.indexOf("price");
+        const idxCategory = headers.indexOf("category");
+        const idxImage = headers.indexOf("image");
+        const idxPopular = headers.indexOf("popular");
+        const idxAvailable = headers.indexOf("available");
+
+        const parsed = [];
+        for (let r = 1; r < rows.length; r++) {
+          const cols = rows[r];
+          const name = idxName >= 0 ? (cols[idxName] || "").trim() : "";
+          const price = Number((idxPrice >= 0 ? (cols[idxPrice] || "") : "").replace(/[^0-9.]/g, ""));
+          if (!name || isNaN(price) || price <= 0) continue;
+
+          const avail = idxAvailable >= 0 ? (cols[idxAvailable] || "yes").toLowerCase().trim() : "yes";
+          if (avail === "no" || avail === "non" || avail === "false" || avail === "0") continue;
+
+          const category = idxCategory >= 0 ? (cols[idxCategory] || "Sandwichs").trim() : "Sandwichs";
+          const image = idxImage >= 0 ? (cols[idxImage] || "").trim() : "";
+          const pop = idxPopular >= 0 ? (cols[idxPopular] || "no").toLowerCase().trim() : "no";
+
+          parsed.push({
+            id: "gs_" + r,
+            name: name,
+            price: price,
+            category: category,
+            image: image,
+            popular: pop === "yes" || pop === "oui" || pop === "true" || pop === "1",
+            available: true
+          });
+        }
+
+        dishes = parsed.length > 0 ? parsed : FALLBACK_DISHES.filter(function(d) { return d.available; });
+      } catch (err) {
+        console.warn("Using fallback dishes:", err);
+        dishes = FALLBACK_DISHES.filter(function(d) { return d.available; });
+      } finally {
+        if (banner) {
+          banner.classList.add("hidden");
+          banner.classList.remove("flex");
+        }
+        renderPopularCarousel();
+        renderMenu();
+      }
+    }
+
+    // ---------- Language Switcher ----------
+    function toggleLangMenu() {
+      const menu = document.getElementById("langDropdownMenu");
+      if (menu) menu.classList.toggle("hidden");
+    }
+
+    function selectLanguage(lang) {
+      setLanguage(lang);
+      const menu = document.getElementById("langDropdownMenu");
+      if (menu) menu.classList.add("hidden");
+    }
+
+    function setLanguage(lang) {
+      if (!TRANSLATIONS[lang]) lang = "fr";
+      currentLang = lang;
+      try { localStorage.setItem(STORAGE_KEY_LANG, lang); } catch (e) {}
+
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+
+      ["fr", "ar", "en"].forEach(function(code) {
+        const el = document.getElementById("lang-opt-" + code);
+        if (!el) return;
+        el.classList.toggle("bg-orange-50", code === lang);
+        el.classList.toggle("text-orange-700", code === lang);
+      });
+
+      const t = TRANSLATIONS[lang];
+      document.querySelectorAll("[data-i18n]").forEach(function(el) {
+        const key = el.getAttribute("data-i18n");
+        if (t[key]) el.textContent = t[key];
+      });
+
+      renderRemarkChips();
+      updateCategoryTabStyles();
+      renderPopularCarousel();
+      renderMenu();
+      handleCommuneChange();
+      updateCartUI();
+    }
+
+    // ---------- Category & Rendering ----------
+    function filterCategory(cat) {
+      currentCategory = cat;
+      updateCategoryTabStyles();
+      renderMenu();
+    }
+
+    function updateCategoryTabStyles() {
+      document.querySelectorAll(".cat-tab").forEach(function(tab) {
+        const active = tab.getAttribute("data-cat") === currentCategory;
+        tab.className = active
+          ? "cat-tab shrink-0 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center gap-1.5 bg-gradient-to-r from-orange-500 to-red-600 text-white cursor-pointer"
+          : "cat-tab shrink-0 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center gap-1.5 bg-white text-slate-700 border border-slate-200 hover:border-orange-300 cursor-pointer";
+      });
+    }
+
+    function renderPopularCarousel() {
+      const container = document.getElementById("popularCarousel");
+      const section = document.getElementById("popularSection");
+      if (!container || !section) return;
+      const t = TRANSLATIONS[currentLang];
+
+      const popularItems = dishes.filter(function(d) { return d.popular; });
+      if (popularItems.length === 0) {
+        section.classList.add("hidden");
+        return;
+      }
+      section.classList.remove("hidden");
+
+      container.innerHTML = popularItems.map(function(dish) {
+        const fallbackImg = "https://placehold.co/600x400/f97316/ffffff?text=" + encodeURIComponent(dish.name);
+        return (
+          '<div class="popular-slide bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">' +
+            '<div class="relative h-28 bg-slate-100 overflow-hidden">' +
+              '<img src="' + (dish.image || fallbackImg) + '" onerror="this.src=\'' + fallbackImg + '\'" alt="' + escapeHtml(dish.name) + '" class="w-full h-full object-cover" />' +
+              '<span class="absolute top-2 start-2 px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold shadow flex items-center gap-1">' +
+                '<i class="fa-solid fa-fire text-[9px]"></i> ' + t.popularBadge +
+              '</span>' +
+              '<span class="absolute bottom-2 end-2 px-2 py-0.5 rounded-lg bg-slate-900/80 text-white text-[11px] font-extrabold">' + dish.price + ' DA</span>' +
+            '</div>' +
+            '<div class="p-2.5 flex items-center justify-between gap-2">' +
+              '<h3 class="text-xs font-extrabold text-slate-900 truncate flex-1">' + escapeHtml(dish.name) + '</h3>' +
+              '<button type="button" onclick="addToCart(\'' + dish.id + '\')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold transition-all active:scale-95 flex items-center gap-1 cursor-pointer">' +
+                '<i class="fa-solid fa-plus text-[9px]"></i><span>' + t.addShort + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    function renderMenu() {
+      const grid = document.getElementById("menuGrid");
+      const emptyState = document.getElementById("emptyMenuState");
+      if (!grid || !emptyState) return;
+      const t = TRANSLATIONS[currentLang];
+
+      const filtered = currentCategory === "all"
+        ? dishes
+        : dishes.filter(function(d) { return d.category.toLowerCase() === currentCategory.toLowerCase(); });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+
+      grid.innerHTML = filtered.map(function(dish) {
+        const fallbackImg = "https://placehold.co/600x400/f97316/ffffff?text=" + encodeURIComponent(dish.name);
+        const catLower = dish.category.toLowerCase();
+        const catLabel = catLower.indexOf("sandwich") >= 0 ? t.catSandwichs
+          : catLower.indexOf("plat") >= 0 ? t.catPlats
+          : catLower.indexOf("boisson") >= 0 ? t.catBoissons
+          : dish.category;
+
+        return (
+          '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">' +
+            '<div class="relative h-28 sm:h-36 bg-slate-100 overflow-hidden">' +
+              '<img src="' + (dish.image || fallbackImg) + '" onerror="this.src=\'' + fallbackImg + '\'" alt="' + escapeHtml(dish.name) + '" class="w-full h-full object-cover" />' +
+              '<span class="absolute top-2 start-2 px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[10px] font-bold">' + escapeHtml(catLabel) + '</span>' +
+              '<span class="absolute bottom-2 end-2 px-2 py-0.5 rounded-lg bg-orange-600 text-white text-[11px] font-extrabold shadow">' + dish.price + ' DA</span>' +
+            '</div>' +
+            '<div class="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">' +
+              '<h3 class="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight line-clamp-2">' + escapeHtml(dish.name) + '</h3>' +
+              '<button type="button" onclick="addToCart(\'' + dish.id + '\')" class="w-full flex items-center justify-center gap-1.5 bg-orange-50 hover:bg-orange-500 text-orange-700 hover:text-white border border-orange-200 hover:border-orange-500 font-bold text-xs py-2 px-2 rounded-xl transition-all active:scale-95 cursor-pointer">' +
+                '<i class="fa-solid fa-plus text-[10px]"></i><span>' + t.addShort + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    // ---------- Remarks ----------
+    function renderRemarkChips() {
+      const container = document.getElementById("remarkChips");
+      if (!container) return;
+      const chips = TRANSLATIONS[currentLang].chips;
+      container.innerHTML = chips.map(function(word) {
+        return (
+          '<button type="button" onclick="appendRemark(\'' + word.replace(/'/g, "\\'") + '\')" class="px-3 py-1.5 rounded-full bg-orange-50 hover:bg-orange-500 text-orange-700 hover:text-white border border-orange-200 text-xs font-bold transition-all active:scale-95 cursor-pointer">' +
+            '+ ' + escapeHtml(word) +
+          '</button>'
+        );
+      }).join("");
+    }
+
+    function appendRemark(word) {
+      const textarea = document.getElementById("custRemark");
+      if (!textarea) return;
+      const current = textarea.value.trim();
+      if (!current) {
+        textarea.value = word;
+      } else if (current.toLowerCase().indexOf(word.toLowerCase()) < 0) {
+        textarea.value = current + ", " + word;
+      }
+      textarea.focus();
+    }
+
+    // ---------- Cart & Checkout ----------
+    function addToCart(dishId) {
+      const dish = dishes.find(function(d) { return d.id === dishId; });
+      if (!dish) return;
+      const existing = cart.find(function(i) { return i.id === dishId; });
+      if (existing) existing.qty += 1;
+      else cart.push({ id: dish.id, name: dish.name, price: Number(dish.price), qty: 1 });
+      updateCartUI();
+      showToast(TRANSLATIONS[currentLang].addedToast);
+    }
+
+    function changeQty(dishId, delta) {
+      const item = cart.find(function(i) { return i.id === dishId; });
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(function(i) { return i.id !== dishId; });
+      updateCartUI();
+    }
+
+    function removeFromCart(dishId) {
+      cart = cart.filter(function(i) { return i.id !== dishId; });
+      updateCartUI();
+    }
+
+    function handleCommuneChange() {
+      const select = document.getElementById("custCommune");
+      const addressInput = document.getElementById("custAddress");
+      const addressLabel = document.getElementById("addressLabel");
+      if (!select || !addressInput || !addressLabel) return;
+
+      const opt = select.options[select.selectedIndex];
+      const isPickup = opt && opt.getAttribute("data-pickup") === "true";
+      const t = TRANSLATIONS[currentLang];
+
+      if (isPickup) {
+        addressInput.required = false;
+        addressInput.value = t.pickupAddressValue;
+        addressLabel.textContent = t.labelAddressOptional;
+      } else {
+        addressInput.required = true;
+        if (
+          addressInput.value === TRANSLATIONS.fr.pickupAddressValue ||
+          addressInput.value === TRANSLATIONS.ar.pickupAddressValue ||
+          addressInput.value === TRANSLATIONS.en.pickupAddressValue
+        ) {
+          addressInput.value = "";
+        }
+        addressLabel.textContent = t.labelAddress;
+      }
+      updateCartSummary();
+    }
+
+    function updateCartSummary() {
+      const subtotal = cart.reduce(function(sum, i) { return sum + i.price * i.qty; }, 0);
+      const select = document.getElementById("custCommune");
+      const opt = select ? select.options[select.selectedIndex] : null;
+      const fee = opt ? Number(opt.getAttribute("data-fee") || 0) : 0;
+      const total = subtotal + fee;
+
+      const elSub = document.getElementById("summarySubtotal");
+      const elFee = document.getElementById("summaryDelivery");
+      const elTot = document.getElementById("summaryTotal");
+      if (elSub) elSub.textContent = subtotal + " DA";
+      if (elFee) elFee.textContent = fee + " DA";
+      if (elTot) elTot.textContent = total + " DA";
+    }
+
+    function updateCartUI() {
+      const totalItems = cart.reduce(function(sum, i) { return sum + i.qty; }, 0);
+      const subtotal = cart.reduce(function(sum, i) { return sum + i.price * i.qty; }, 0);
+
+      const badge = document.getElementById("cartBadge");
+      const mobileCount = document.getElementById("mobileCartCount");
+      const mobileTotal = document.getElementById("mobileCartTotal");
+      const floating = document.getElementById("mobileFloatingCart");
+
+      if (badge) badge.textContent = totalItems;
+      if (mobileCount) mobileCount.textContent = totalItems;
+      if (mobileTotal) mobileTotal.textContent = subtotal + " DA";
+      if (floating) floating.classList.toggle("hidden", totalItems === 0);
+
+      const container = document.getElementById("cartItemsContainer");
+      const emptyMsg = document.getElementById("emptyCartMessage");
+      if (container && emptyMsg) {
+        if (cart.length === 0) {
+          container.innerHTML = "";
+          emptyMsg.classList.remove("hidden");
+        } else {
+          emptyMsg.classList.add("hidden");
+          container.innerHTML = cart.map(function(item) {
+            return (
+              '<div class="flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">' +
+                '<div class="min-w-0 flex-1">' +
+                  '<p class="text-sm font-bold text-slate-900 truncate">' + escapeHtml(item.name) + '</p>' +
+                  '<p class="text-xs text-slate-500 font-semibold">' + item.price + ' DA × ' + item.qty + ' = <span class="text-orange-600 font-bold">' + (item.price * item.qty) + ' DA</span></p>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5 shrink-0">' +
+                  '<button type="button" onclick="changeQty(\'' + item.id + '\', -1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-extrabold text-slate-700 cursor-pointer">-</button>' +
+                  '<span class="w-6 text-center text-sm font-extrabold">' + item.qty + '</span>' +
+                  '<button type="button" onclick="changeQty(\'' + item.id + '\', 1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-extrabold text-slate-700 cursor-pointer">+</button>' +
+                  '<button type="button" onclick="removeFromCart(\'' + item.id + '\')" class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer" aria-label="Supprimer">' +
+                    '<i class="fa-solid fa-trash-can text-xs"></i>' +
+                  '</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join("");
+        }
+      }
+
+      updateCartSummary();
+    }
+
+    function openCartModal() {
+      const modal = document.getElementById("cartModal");
+      if (!modal) return;
+      updateCartUI();
+      modal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeCartModal() {
+      const modal = document.getElementById("cartModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      const receipt = document.getElementById("receiptPrintOverlay");
+      if (!receipt || receipt.classList.contains("hidden")) {
+        document.body.style.overflow = "";
+      }
+    }
+
+    function submitOrderWhatsApp(e) {
+      e.preventDefault();
+      const t = TRANSLATIONS[currentLang];
+      if (cart.length === 0) {
+        showToast(t.cartEmptyAlert);
+        return;
+      }
+
+      const name = document.getElementById("custName").value.trim();
+      const phone1 = document.getElementById("custPhone1").value.trim();
+      const phone2 = document.getElementById("custPhone2").value.trim();
+      const select = document.getElementById("custCommune");
+      const opt = select.options[select.selectedIndex];
+      const commune = select.value;
+      const fee = opt ? Number(opt.getAttribute("data-fee") || 0) : 0;
+      const address = document.getElementById("custAddress").value.trim();
+      const remark = document.getElementById("custRemark").value.trim();
+
+      const subtotal = cart.reduce(function(sum, i) { return sum + i.price * i.qty; }, 0);
+      const total = subtotal + fee;
+
+      const lines = [
+        "*SuperB Fast-Food — Nouvelle Commande*",
+        "--------------------------------",
+        "*Client:* " + name,
+        "*Tél 1:* " + phone1
+      ];
+      if (phone2) lines.push("*Tél 2:* " + phone2);
+      lines.push("*Mode / Commune:* " + commune + " (" + fee + " DA)");
+      lines.push("*Adresse:* " + address);
+      lines.push("--------------------------------", "*Articles:*");
+      cart.forEach(function(i) {
+        lines.push("• " + i.qty + "x " + i.name + " — " + (i.price * i.qty) + " DA");
+      });
+      if (remark) lines.push("--------------------------------", "*Remarque:* " + remark);
+      lines.push(
+        "--------------------------------",
+        "Sous-total: " + subtotal + " DA",
+        "Livraison: " + fee + " DA",
+        "*Total: " + total + " DA*"
+      );
+
+      const url = buildWhatsAppBaseUrl() + "?text=" + encodeURIComponent(lines.join("\n"));
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    // ---------- Receipt & Printing ----------
+    function buildReceiptPayload() {
+      const t = TRANSLATIONS[currentLang];
+      const name = (document.getElementById("custName").value || "").trim();
+      const phone1 = (document.getElementById("custPhone1").value || "").trim();
+      const phone2 = (document.getElementById("custPhone2").value || "").trim();
+      const select = document.getElementById("custCommune");
+      const opt = select ? select.options[select.selectedIndex] : null;
+      const commune = select ? (select.value || "-") : "-";
+      const fee = opt ? Number(opt.getAttribute("data-fee") || 0) : 0;
+      const address = (document.getElementById("custAddress").value || "").trim();
+      const remark = (document.getElementById("custRemark").value || "").trim();
+
+      const subtotal = cart.reduce(function(sum, i) { return sum + i.price * i.qty; }, 0);
+      const total = subtotal + fee;
+
+      const orderId = "#SB-" + Math.floor(1000 + Math.random() * 9000);
+      const now = new Date();
+      const locale = currentLang === "ar" ? "ar-DZ" : currentLang === "en" ? "en-GB" : "fr-FR";
+      const dateStr = now.toLocaleDateString(locale);
+      const timeStr = now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+
+      const rowsHtml = cart.map(function(i) {
+        return (
+          "<tr>" +
+            "<td>" + i.qty + "</td>" +
+            "<td>" + escapeHtml(i.name) + "</td>" +
+            '<td class="num">' + i.price + "</td>" +
+            '<td class="num">' + (i.price * i.qty) + "</td>" +
+          "</tr>"
+        );
+      }).join("");
+
+      const infoRows = [];
+      if (name) infoRows.push('<div class="receipt-section-row"><strong>' + t.receiptClient + ':</strong> ' + escapeHtml(name) + '</div>');
+      if (phone1) infoRows.push('<div class="receipt-section-row"><strong>' + t.receiptPhone + ':</strong> ' + escapeHtml(phone1) + '</div>');
+      if (phone2) infoRows.push('<div class="receipt-section-row"><strong>' + t.receiptPhone2 + ':</strong> ' + escapeHtml(phone2) + '</div>');
+      if (commune !== "-") infoRows.push('<div class="receipt-section-row"><strong>' + t.receiptCommune + ':</strong> ' + escapeHtml(commune) + '</div>');
+      if (address) infoRows.push('<div class="receipt-section-row"><strong>' + t.receiptAddress + ':</strong> ' + escapeHtml(address) + '</div>');
+      if (remark) infoRows.push('<div class="receipt-section-row"><strong>' + t.receiptRemark + ':</strong> ' + escapeHtml(remark) + '</div>');
+
+      const innerHtml =
+        '<div class="receipt-header">' +
+          '<div class="receipt-title">SuperB Fast-Food</div>' +
+          '<div class="receipt-meta"><strong>' + t.receiptOrderId + ':</strong> ' + orderId + '</div>' +
+          '<div class="receipt-meta"><strong>' + t.receiptDate + ':</strong> ' + dateStr + ' ' + timeStr + '</div>' +
+        '</div>' +
+        (infoRows.length ? '<div class="receipt-section">' + infoRows.join("") + '</div>' : "") +
+        '<table class="receipt-table"><thead><tr>' +
+          '<th>' + t.receiptColQty + '</th><th>' + t.receiptColItem + '</th>' +
+          '<th class="num">' + t.receiptColUnit + '</th><th class="num">' + t.receiptColTotal + '</th>' +
+        '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+        '<div class="receipt-totals">' +
+          '<div class="receipt-total-row"><span>' + t.receiptSubtotal + '</span><span>' + subtotal + ' DA</span></div>' +
+          '<div class="receipt-total-row"><span>' + t.receiptDelivery + '</span><span>' + fee + ' DA</span></div>' +
+          '<div class="receipt-total-row receipt-grand-total"><span>' + t.receiptGrandTotal + '</span><span>' + total + ' DA</span></div>' +
+        '</div>' +
+        '<div class="receipt-footer"><div><strong>' + t.receiptThanks + '</strong></div><div>' + t.receiptWelcome + '</div></div>';
+
+      const plainLines = [
+        "SuperB Fast-Food - " + orderId,
+        dateStr + " " + timeStr,
+        "--------------------------------"
+      ];
+      if (name) plainLines.push(t.receiptClient + ": " + name);
+      if (phone1) plainLines.push(t.receiptPhone + ": " + phone1);
+      if (phone2) plainLines.push(t.receiptPhone2 + ": " + phone2);
+      if (commune !== "-") plainLines.push(t.receiptCommune + ": " + commune);
+      if (address) plainLines.push(t.receiptAddress + ": " + address);
+      if (remark) plainLines.push(t.receiptRemark + ": " + remark);
+      plainLines.push("--------------------------------");
+      cart.forEach(function(i) { plainLines.push(i.qty + "x " + i.name + " = " + (i.price * i.qty) + " DA"); });
+      plainLines.push("--------------------------------");
+      plainLines.push(t.receiptSubtotal + ": " + subtotal + " DA");
+      plainLines.push(t.receiptDelivery + ": " + fee + " DA");
+      plainLines.push(t.receiptGrandTotal + ": " + total + " DA");
+      plainLines.push(t.receiptThanks);
+
+      return { orderId: orderId, innerHtml: innerHtml, plainText: plainLines.join("\n"), dir: currentLang === "ar" ? "rtl" : "ltr", lang: currentLang };
+    }
+
+    function openReceiptPopupAndPrint(payload) {
+      try {
+        const win = window.open("", "_blank", "width=420,height=680,scrollbars=yes");
+        if (!win || win.closed || typeof win.document === "undefined") return false;
+        const doc =
+          '<!DOCTYPE html><html lang="' + payload.lang + '" dir="' + payload.dir + '"><head><meta charset="UTF-8">' +
+          '<title>' + escapeHtml(payload.orderId) + ' - SuperB Fast-Food</title>' +
+          '<style>' +
+            'body{margin:0;padding:12px;background:#fff;color:#000;font-family:"Courier New",monospace;font-size:12px;}' +
+            '.receipt-paper{max-width:80mm;margin:0 auto;}' +
+            '.receipt-header,.receipt-footer{text-align:center;}' +
+            '.receipt-header,.receipt-section,.receipt-totals{border-bottom:1px dashed #000;padding-bottom:8px;margin-bottom:8px;}' +
+            '.receipt-title{font-size:16px;font-weight:800;}' +
+            '.receipt-table{width:100%;border-collapse:collapse;font-size:11px;}' +
+            '.receipt-table th,.receipt-table td{padding:4px 2px;border-bottom:1px dotted #999;text-align:start;}' +
+            '.receipt-table .num{text-align:end;white-space:nowrap;}' +
+            '.receipt-total-row{display:flex;justify-content:space-between;margin:3px 0;}' +
+            '.receipt-grand-total{font-size:14px;font-weight:800;border-top:1px solid #000;padding-top:5px;}' +
+            '@media print{@page{margin:2mm;size:auto;}body{padding:0;}}' +
+          '</style></head><body><div class="receipt-paper">' + payload.innerHtml + '</div>' +
+          '<script>window.onload=function(){setTimeout(function(){window.print();},180);};<\/script></body></html>';
+        win.document.open();
+        win.document.write(doc);
+        win.document.close();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function printOrder() {
+      const t = TRANSLATIONS[currentLang];
+      if (cart.length === 0) {
+        showToast(t.cartEmptyAlert);
+        return;
+      }
+      const payload = buildReceiptPayload();
+      lastReceiptData = payload;
+
+      const receiptEl = document.getElementById("printableReceipt");
+      const overlay = document.getElementById("receiptPrintOverlay");
+      if (receiptEl) receiptEl.innerHTML = payload.innerHtml;
+      if (overlay) overlay.classList.remove("hidden");
+
+      if (!openReceiptPopupAndPrint(payload)) {
+        showToast(t.popupBlockedHint);
+      }
+    }
+
+    function triggerDirectPrint() {
+      try {
+        window.print();
+      } catch (e) {
+        if (lastReceiptData) openReceiptPopupAndPrint(lastReceiptData);
+      }
+    }
+
+    function closeReceiptOverlay() {
+      const overlay = document.getElementById("receiptPrintOverlay");
+      if (overlay) overlay.classList.add("hidden");
+      const cartModal = document.getElementById("cartModal");
+      if (!cartModal || cartModal.classList.contains("hidden")) {
+        document.body.style.overflow = "";
+      }
+    }
+
+    function downloadReceiptFile() {
+      if (!lastReceiptData) return;
+      try {
+        const blob = new Blob([lastReceiptData.plainText], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "SuperB-" + lastReceiptData.orderId.replace("#", "") + ".txt";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+        showToast(TRANSLATIONS[currentLang].receiptDownloaded);
+      } catch (e) {
+        copyReceiptText();
+      }
+    }
+
+    function copyReceiptText() {
+      if (!lastReceiptData) return;
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = lastReceiptData.plainText;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(TRANSLATIONS[currentLang].receiptCopied);
+      } catch (e) {}
+    }
+
+    // ---------- Drag-to-Scroll for Most Popular Carousel ----------
+    function enableCarouselDragScroll() {
+      const slider = document.getElementById("popularCarousel");
+      if (!slider) return;
+      let isDown = false;
+      let startX = 0;
+      let scrollLeft = 0;
+
+      slider.addEventListener("mousedown", function(e) {
+        isDown = true;
+        slider.classList.add("is-dragging");
+        startX = e.pageX - slider.offsetLeft;
+        scrollLeft = slider.scrollLeft;
+      });
+      window.addEventListener("mouseup", function() {
+        isDown = false;
+        slider.classList.remove("is-dragging");
+      });
+      slider.addEventListener("mousemove", function(e) {
+        if (!isDown) return;
+        e.preventDefault();
+        const x = e.pageX - slider.offsetLeft;
+        slider.scrollLeft = scrollLeft - (x - startX) * 1.4;
+      });
+    }
+
+    // ---------- Toast ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const text = document.getElementById("toastText");
+      if (!toast || !text) return;
+      text.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { toast.classList.add("hidden"); }, 2400);
+    }
+
+    // ---------- Event Binding ----------
+    document.addEventListener("DOMContentLoaded", function() {
+      const waLink = document.getElementById("linkWhatsapp");
+      if (waLink) waLink.href = buildWhatsAppBaseUrl();
+
+      const langBtn = document.getElementById("langToggleBtn");
+      if (langBtn) {
+        langBtn.addEventListener("click", function(e) {
+          e.stopPropagation();
+          toggleLangMenu();
+        });
+      }
+
+      document.addEventListener("click", function(e) {
+        const wrap = document.getElementById("langDropdownWrapper");
+        const menu = document.getElementById("langDropdownMenu");
+        if (wrap && menu && !wrap.contains(e.target)) menu.classList.add("hidden");
+      });
+
+      document.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") {
+          const receipt = document.getElementById("receiptPrintOverlay");
+          if (receipt && !receipt.classList.contains("hidden")) {
+            closeReceiptOverlay();
+            return;
+          }
+          const cart = document.getElementById("cartModal");
+          if (cart && !cart.classList.contains("hidden")) {
+            closeCartModal();
+          }
+        }
+      });
+
+      const cartModal = document.getElementById("cartModal");
+      if (cartModal) {
+        cartModal.addEventListener("click", function(e) {
+          if (e.target === cartModal) closeCartModal();
+        });
+      }
+
+      const receiptOverlay = document.getElementById("receiptPrintOverlay");
+      if (receiptOverlay) {
+        receiptOverlay.addEventListener("click", function(e) {
+          if (e.target === receiptOverlay) closeReceiptOverlay();
+        });
+      }
+
+      const communeSelect = document.getElementById("custCommune");
+      if (communeSelect) communeSelect.addEventListener("change", handleCommuneChange);
+
+      const form = document.getElementById("checkoutForm");
+      if (form) form.addEventListener("submit", submitOrderWhatsApp);
+
+      enableCarouselDragScroll();
+      setLanguage(currentLang);
+      updateCartUI();
+      loadDishesFromGoogleSheet();
+    });
+  </script>
+</body>
+</html>
